@@ -1,0 +1,7 @@
+NOTES TO MYSELF FOR PROJECTS
+
+- EDIT THE PACKAGE.JSON FILE FIRST BEFORE RUNNING `npm i`!!!
+
+- Delete what you don't need (see "Trimming Checklist" in README.md).
+
+- Uncomment from .gitignore.
