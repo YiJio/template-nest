@@ -2,12 +2,15 @@
 import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AppModule } from '../src/app.module.js';
 import { setupApp } from '../src/app.setup.js';
 
-process.env.WECHAT_MINI_APPID = 'test-appid';
-process.env.WECHAT_MINI_SECRET = 'test-secret';
+// hoisted: auth methods decide whether they are enabled as soon as the app is imported
+vi.hoisted(() => {
+	process.env.WECHAT_MINI_APPID = 'test-appid';
+	process.env.WECHAT_MINI_SECRET = 'test-secret';
+});
 
 // stands in for WeChat: the code "alice" signs in as openid "alice"
 const realFetch = globalThis.fetch;
