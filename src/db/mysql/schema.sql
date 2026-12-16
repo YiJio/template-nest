@@ -1,10 +1,9 @@
 CREATE TABLE IF NOT EXISTS users (
 	id CHAR(36) PRIMARY KEY,
-	email VARCHAR(255) NOT NULL UNIQUE,
+	email VARCHAR(255) UNIQUE,
 	username VARCHAR(64),
 	displayName VARCHAR(128),
 	passwordHash VARCHAR(255),
-	googleId VARCHAR(64),
 	emailVerified BOOLEAN NOT NULL DEFAULT FALSE,
 	totpSecret VARCHAR(64),
 	totpEnabled BOOLEAN NOT NULL DEFAULT FALSE,
@@ -61,3 +60,12 @@ CREATE TABLE IF NOT EXISTS items (
 	INDEX (ownerId)
 );
 
+CREATE TABLE IF NOT EXISTS identities (
+	id CHAR(36) PRIMARY KEY,
+	userId CHAR(36) NOT NULL,
+	provider VARCHAR(32) NOT NULL,
+	providerId VARCHAR(128) NOT NULL,
+	createdAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+	UNIQUE (provider, providerId),
+	INDEX (userId)
+);

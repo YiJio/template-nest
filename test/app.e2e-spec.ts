@@ -6,6 +6,17 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AppModule } from '../src/app.module.js';
 import { setupApp } from '../src/app.setup.js';
 
+process.env.WECHAT_MINI_APPID = 'test-appid';
+process.env.WECHAT_MINI_SECRET = 'test-secret';
+
+// stands in for WeChat: the code "alice" signs in as openid "alice"
+const realFetch = globalThis.fetch;
+globalThis.fetch = (url, options) => {
+	if (!String(url).startsWith('https://api.weixin.qq.com/')) return realFetch(url, options);
+	const openid = new URL(String(url)).searchParams.get('js_code');
+	return Promise.resolve(Response.json({ openid, unionid: `union-${openid}`, session_key: 'unused' }));
+};
+
 const account = { email: 'test@example.com', password: 'a-long-test-password', username: 'tester' };
 
 describe('API', () => {
@@ -56,5 +67,31 @@ describe('API', () => {
 	it('publishes API docs', async () => {
 		const docs = await request(app.getHttpServer()).get('/api/openapi.json').expect(200);
 		expect(docs.body.paths['/api/items/{id}'].patch).toBeDefined();
+	});
+
+	it('binds WeChat to one account only, then deletes the account', async () => {
+		const http = app.getHttpServer();
+		const signin = await post('/api/auth/signin', { email: account.email, password: account.password }).expect(200);
+		const token = signin.body.accessToken;
+		const as = (value: string) => ({ authorization: `Bearer ${value}` });
+
+		await post('/api/auth/wechat/mini/link', { code: 'alice' }, token).expect(200);
+		expect((await request(http).get('/api/auth/identities').set(as(token))).body.providers).toEqual(['wechat']);
+		expect((await post('/api/auth/wechat/mini', { code: 'alice' }).expect(200)).body.user.id).toBe(signin.body.user.id);
+
+		const bob = await post('/api/auth/wechat/mini', { code: 'bob' }).expect(200);
+		expect(bob.body.user.email).toBeNull();
+		await post('/api/auth/wechat/mini/link', { code: 'bob' }, token).expect(409);
+
+		const bobToken = bob.body.accessToken;
+		await request(http).delete('/api/auth/identities/wechat').set(as(bobToken)).expect(409);
+		await post('/api/auth/password/link', { email: account.email, password: account.password }, bobToken).expect(409);
+		await post('/api/auth/password/link', { email: 'bob@example.com', password: account.password }, bobToken).expect(200);
+		await request(http).delete('/api/auth/identities/wechat').set(as(bobToken)).expect(200);
+
+		await request(http).delete('/api/auth/me').set(as(token)).send({ password: 'wrong' }).expect(401);
+		await request(http).delete('/api/auth/me').set(as(token)).send({ password: account.password }).expect(200);
+		await request(http).get('/api/auth/me').set(as(token)).expect(401);
+		expect((await post('/api/auth/wechat/mini', { code: 'alice' }).expect(200)).body.user.id).not.toBe(signin.body.user.id);
 	});
 });

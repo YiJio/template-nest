@@ -4,7 +4,7 @@ import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { env } from '../config/env.js';
 // db
 import type { Driver, Repository } from './repository.js';
-import type { ApiKey, Item, Passkey, Session, Token, User } from './types.js';
+import type { ApiKey, Identity, Item, Passkey, Session, Token, User } from './types.js';
 
 // delete a driver folder (and uninstall its package) if you don't need it
 @Injectable()
@@ -15,6 +15,7 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
 	apiKeys!: Repository<ApiKey>;
 	passkeys!: Repository<Passkey>;
 	items!: Repository<Item>;
+	identities!: Repository<Identity>;
 
 	private driver!: Driver;
 
@@ -31,6 +32,7 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
 		this.apiKeys = this.driver.createRepository<ApiKey>('apiKeys');
 		this.passkeys = this.driver.createRepository<Passkey>('passkeys');
 		this.items = this.driver.createRepository<Item>('items');
+		this.identities = this.driver.createRepository<Identity>('identities');
 	}
 
 	async onModuleDestroy() {
