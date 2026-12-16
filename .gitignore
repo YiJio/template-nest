@@ -1,0 +1,18 @@
+node_modules
+dist
+coverage
+*.tsbuildinfo
+
+# logs
+*.log
+
+# env files (can opt-in for committing if needed)
+#.env*
+
+# editor
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+
+#notes.txt
