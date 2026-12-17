@@ -27,7 +27,17 @@ class VerifyDto extends CodeDto {
 	mfaToken: string;
 }
 
-const createTotp = (user: User, secret: string) => new OTPAuth.TOTP({ issuer: env.APP_NAME, label: user.email, secret: OTPAuth.Secret.fromBase32(secret) });
+const createTotp = (user: User, secret: string) => new OTPAuth.TOTP({ issuer: env.APP_NAME, label: user.email || user.username || user.id, secret: OTPAuth.Secret.fromBase32(secret) });
+
+// returns false for wrong codes and for codes that were already used
+const acceptCode = async (db: DatabaseService, user: User, value: string) => {
+	const delta = createTotp(user, user.totpSecret!).validate({ token: value, window: 1 });
+	if (delta === null) return false;
+	const step = Math.floor(Date.now() / 30_000) + delta;
+	if (step <= Number(user.totpLastStep || 0)) return false;
+	await db.users.updateById(user.id, { totpLastStep: step });
+	return true;
+};
 
 @ApiTags('Auth')
 @Controller('auth/totp')
@@ -69,15 +79,14 @@ class TotpController {
 		return this.sessions.issue(req, res, user);
 	}
 
-	// returns false for wrong codes and for codes that were already used
-	private async acceptCode(user: User, value: string) {
-		const delta = createTotp(user, user.totpSecret!).validate({ token: value, window: 1 });
-		if (delta === null) return false;
-		const step = Math.floor(Date.now() / 30_000) + delta;
-		if (step <= Number(user.totpLastStep || 0)) return false;
-		await this.db.users.updateById(user.id, { totpLastStep: step });
-		return true;
+	private acceptCode(user: User, value: string) {
+		return acceptCode(this.db, user, value);
 	}
 }
 
-export default { controllers: [TotpController] } satisfies AuthMethod;
+export default {
+	controllers: [TotpController],
+	async confirmDelete(user: User, { code }: { code?: string }, db: DatabaseService) {
+		if (user.totpEnabled && !(await acceptCode(db, user, code || ''))) throw new UnauthorizedException('Enter a current two-factor code.');
+	},
+} satisfies AuthMethod;

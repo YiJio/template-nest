@@ -46,7 +46,7 @@ class PasskeyController {
 		const options = await generateRegistrationOptions({
 			rpName: env.APP_NAME,
 			rpID,
-			userName: user.email,
+			userName: user.email || user.username || user.id,
 			excludeCredentials: existing.map((p) => ({ id: p.credentialId })),
 			authenticatorSelection: { residentKey: 'required', userVerification: 'required' },
 		});

@@ -4,9 +4,10 @@ import { readdir } from 'node:fs/promises';
 // lib
 import { MailerService } from '../lib/mailer.service.js';
 // auth
-import { AuthController } from './auth.controller.js';
+import { AuthController, deleteConfirmations } from './auth.controller.js';
 import { AuthGuard, authenticators, SessionGuard } from './auth.guard.js';
 import type { AuthMethod } from './auth-method.js';
+import { IdentitiesService } from './identities.service.js';
 import { SessionService } from './session.service.js';
 import { TokensService } from './tokens.service.js';
 import { UsersService } from './users.service.js';
@@ -22,7 +23,9 @@ const loadMethods = async (): Promise<AuthMethod[]> => {
 const methods = await loadMethods();
 authenticators.push(...methods.flatMap((m) => (m.authenticate ? [m.authenticate] : [])));
 
-const shared = [SessionService, TokensService, UsersService, AuthGuard, SessionGuard];
+deleteConfirmations.push(...methods.flatMap((m) => (m.confirmDelete ? [m.confirmDelete] : [])));
+
+const shared = [SessionService, TokensService, UsersService, IdentitiesService, AuthGuard, SessionGuard];
 
 @Global()
 @Module({
